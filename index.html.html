@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autoevaluación Institucional - Guía 34 MEN</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para gráficos de consolidación -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Fuente Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Estilos personalizados para impresión / PDF */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            body {
+                background-color: white !important;
+                font-size: 11px;
+            }
+            .shadow-sm, .shadow-md, .shadow-lg {
+                box-shadow: none !important;
+                border: 1px solid #e2e8f0 !important;
+            }
+            .page-break {
+                page-break-before: always;
+            }
+        }
+        /* Transiciones suaves */
+        .score-btn {
+            transition: all 0.15s ease-in-out;
+        }
+        .score-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-16">
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal de Confirmación Personalizado (Sin alert/confirm nativos) -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
+            </div>
+            <p id="modal-message" class="text-sm text-slate-600 mb-6 leading-relaxed"></p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 transition shadow-sm">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Encabezado Institucional -->
+    <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-blue-800/50 pb-5">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-600/30 border border-blue-400/30 flex items-center justify-center text-blue-300 text-2xl shrink-0">
+                        <i class="fa-solid fa-school-flag"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 text-xs font-semibold bg-blue-500/20 text-blue-200 rounded-full border border-blue-400/20">MEN • Guía 34</span>
+                            <span id="save-status" class="text-xs text-emerald-400 flex items-center gap-1"><i class="fa-solid fa-check-circle"></i> Guardado automático</span>
+                        </div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight mt-1">Autoevaluación Institucional y Consolidación PMI</h1>
+                    </div>
+                </div>
+
+                <!-- Acciones Rápidas de Mesa -->
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <button onclick="exportMesaJSON()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium rounded-xl shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-file-export"></i>
+                        <span>Descargar Votación Mesa (.JSON)</span>
+                    </button>
+                    <button onclick="confirmReset()" class="px-3.5 py-2 bg-slate-800 hover:bg-rose-900/80 text-slate-300 hover:text-white text-sm font-medium rounded-xl border border-slate-700 transition flex items-center gap-2" title="Limpiar formulario actual">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span class="hidden sm:inline">Reiniciar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Metadatos Editables de la Jornada -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-5">
+                <div>
+                    <label class="block text-xs font-medium text-blue-200 mb-1">Institución Educativa</label>
+                    <input type="text" id="meta-school" placeholder="Ej: I.E. Simón Bolívar" oninput="saveMeta()"
+                        class="w-full px-3.5 py-2 bg-white/10 border border-white/15 rounded-xl text-sm text-white placeholder-blue-300/50 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-blue-200 mb-1">Mesa de Trabajo / Evaluador</label>
+                    <select id="meta-mesa" onchange="saveMeta()"
+                        class="w-full px-3.5 py-2 bg-slate-800 border border-white/15 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="Mesa 1 - Gestión Directiva">Mesa 1 - Gestión Directiva</option>
+                        <option value="Mesa 2 - Gestión Académica">Mesa 2 - Gestión Académica</option>
+                        <option value="Mesa 3 - Gestión Administrativa">Mesa 3 - Gestión Administrativa y Fin.</option>
+                        <option value="Mesa 4 - Gestión de la Comunidad">Mesa 4 - Gestión de la Comunidad</option>
+                        <option value="Evaluación General / Consolidado">Evaluación General / Directivos</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-blue-200 mb-1">Líder / Relator de Mesa</label>
+                    <input type="text" id="meta-relator" placeholder="Nombre del responsable" oninput="saveMeta()"
+                        class="w-full px-3.5 py-2 bg-white/10 border border-white/15 rounded-xl text-sm text-white placeholder-blue-300/50 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-blue-200 mb-1">Fecha de la Jornada</label>
+                    <input type="date" id="meta-date" onchange="saveMeta()"
+                        class="w-full px-3.5 py-2 bg-white/10 border border-white/15 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Barra de Navegación por Pestañas y Progreso Global -->
+    <div class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between overflow-x-auto py-2 gap-2 no-scrollbar" id="tabs-nav">
+                <!-- Las pestañas se renderizan dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Leyenda de Escala Guía 34 -->
+    <div id="scale-legend" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <i class="fa-solid fa-scale-balanced text-blue-600"></i>
+                <span>Escala de Valoración Guía 34:</span>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                <div class="flex items-center gap-2 bg-rose-50 text-rose-800 px-3 py-1.5 rounded-lg border border-rose-200">
+                    <span class="font-bold bg-rose-600 text-white w-5 h-5 rounded flex items-center justify-center shrink-0">1</span>
+                    <span><strong>Existencia:</strong> Incipiente o sin planeación.</span>
+                </div>
+                <div class="flex items-center gap-2 bg-amber-50 text-amber-800 px-3 py-1.5 rounded-lg border border-amber-200">
+                    <span class="font-bold bg-amber-500 text-white w-5 h-5 rounded flex items-center justify-center shrink-0">2</span>
+                    <span><strong>Pertinencia:</strong> Planeado, aplicación aislada.</span>
+                </div>
+                <div class="flex items-center gap-2 bg-blue-50 text-blue-800 px-3 py-1.5 rounded-lg border border-blue-200">
+                    <span class="font-bold bg-blue-600 text-white w-5 h-5 rounded flex items-center justify-center shrink-0">3</span>
+                    <span><strong>Apropiación:</strong> Sistemático y documentado.</span>
+                </div>
+                <div class="flex items-center gap-2 bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-lg border border-emerald-200">
+                    <span class="font-bold bg-emerald-600 text-white w-5 h-5 rounded flex items-center justify-center shrink-0">4</span>
+                    <span><strong>Mejoramiento:</strong> Evaluado y ajustado.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor Principal Dinámico -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+        <!-- Vista de Área de Gestión (Formularios) -->
+        <div id="area-view"></div>
+
+        <!-- Vista de Consolidación y Resultados -->
+        <div id="consolidation-view" class="hidden space-y-6">
+            
+            <!-- Panel de Importación de Mesas -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm no-print">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-layer-group text-blue-600"></i>
+                            Consolidación de Votaciones por Mesas de Trabajo
+                        </h2>
+                        <p class="text-sm text-slate-500 mt-1">
+                            Cargue los archivos <strong>.JSON</strong> exportados por cada relator de mesa para promediar calificaciones y unificar evidencias, o visualice los datos de la sesión actual.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label class="cursor-pointer px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-upload"></i>
+                            <span>Cargar Archivos de Mesas (.JSON)</span>
+                            <input type="file" id="json-upload" accept=".json" multiple onchange="handleFileUpload(event)" class="hidden">
+                        </label>
+                        <button onclick="clearImportedMesas()" id="btn-clear-imports" class="hidden px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition">
+                            Usar solo sesión actual
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista de Mesas Cargadas -->
+                <div id="imported-mesas-list" class="mt-4 pt-4 border-t border-slate-100 hidden">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Mesas consolidadas en este tablero:</span>
+                    <div id="imported-badges" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+
+            <!-- Botones de Exportación Final -->
+            <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white p-4 rounded-2xl shadow-md no-print">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center text-blue-400">
+                        <i class="fa-solid fa-chart-pie text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-sm">Reportes Oficiales para el PMI</h3>
+                        <p class="text-xs text-slate-400">Exporte el consolidado institucional para Excel o acta en PDF</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="exportToCSV()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium rounded-xl transition flex items-center gap-2">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Exportar Excel (.CSV)</span>
+                    </button>
+                    <button onclick="window.print()" class="px-4 py-2 bg-white text-slate-900 hover:bg-slate-100 text-sm font-medium rounded-xl transition flex items-center gap-2">
+                        <i class="fa-solid fa-print"></i>
+                        <span>Imprimir / Guardar PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tarjetas de KPIs / Promedios Generales -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="kpi-cards">
+                <!-- Se llenan por JS -->
+            </div>
+
+            <!-- Gráficos Comparativos -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="text-base font-bold text-slate-800 mb-4">Promedio por Área de Gestión</h3>
+                    <div class="h-64">
+                        <canvas id="areasChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="text-base font-bold text-slate-800 mb-4">Distribución de Componentes por Nivel</h3>
+                    <div class="h-64">
+                        <canvas id="distributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla de Factores Críticos (Calificación <= 2.0) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-rose-50/40">
+                    <div>
+                        <h3 class="text-base font-bold text-rose-900 flex items-center gap-2">
+                            <i class="fa-solid fa-bullseye text-rose-600"></i>
+                            Factores Críticos Prioritarios para el PMI (Puntaje &le; 2.0)
+                        </h3>
+                        <p class="text-xs text-slate-600 mt-0.5">Componentes en estado de Existencia (1) o Pertinencia (2) que requieren intervención inmediata.</p>
+                    </div>
+                    <span id="critical-count-badge" class="px-3 py-1 bg-rose-100 text-rose-800 text-xs font-bold rounded-full self-start sm:self-center">0 factores</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                                <th class="py-3 px-4">Área</th>
+                                <th class="py-3 px-4">Proceso</th>
+                                <th class="py-3 px-4">Componente</th>
+                                <th class="py-3 px-4 text-center">Puntaje</th>
+                                <th class="py-3 px-4">Observaciones / Oportunidad de Mejora</th>
+                            </tr>
+                        </thead>
+                        <tbody id="critical-factors-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Se llena por JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Resumen Detallado por Procesos -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden page-break">
+                <div class="p-6 border-b border-slate-100">
+                    <h3 class="text-base font-bold text-slate-800">Consolidado Cuantitativo por Procesos (Guía 34)</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="py-3 px-4">Área de Gestión</th>
+                                <th class="py-3 px-4">Proceso</th>
+                                <th class="py-3 px-4 text-center">Evaluados</th>
+                                <th class="py-3 px-4 text-center">Promedio</th>
+                                <th class="py-3 px-4">Estado Institucional</th>
+                            </tr>
+                        </thead>
+                        <tbody id="processes-summary-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Se llena por JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. ESTRUCTURA OFICIAL DE LA GUÍA 34 DEL MEN (4 ÁREAS, 19 PROCESOS, 92 COMPONENTES)
+        // =========================================================================
+        const GUIA34_DATA = [
+            {
+                id: 'directiva',
+                name: 'Gestión Directiva',
+                shortName: '1. Directiva',
+                icon: 'fa-compass',
+                color: 'blue',
+                processes: [
+                    {
+                        id: 'dir_p1',
+                        name: 'Direccionamiento estratégico y horizonte institucional',
+                        components: [
+                            { id: 'dir_p1_c1', name: 'Misión, visión y principios en el marco de una institución integrada' },
+                            { id: 'dir_p1_c2', name: 'Metas institucionales' },
+                            { id: 'dir_p1_c3', name: 'Conocimiento y apropiación del direccionamiento' },
+                            { id: 'dir_p1_c4', name: 'Política de integración de personas con capacidades disímiles o diversidad cultural' }
+                        ]
+                    },
+                    {
+                        id: 'dir_p2',
+                        name: 'Gestión estratégica',
+                        components: [
+                            { id: 'dir_p2_c1', name: 'Liderazgo' },
+                            { id: 'dir_p2_c2', name: 'Articulación de planes, proyectos y acciones' },
+                            { id: 'dir_p2_c3', name: 'Estrategia pedagógica' },
+                            { id: 'dir_p2_c4', name: 'Uso de información (interna y externa) para la toma de decisiones' },
+                            { id: 'dir_p2_c5', name: 'Seguimiento y autoevaluación' }
+                        ]
+                    },
+                    {
+                        id: 'dir_p3',
+                        name: 'Gobierno escolar',
+                        components: [
+                            { id: 'dir_p3_c1', name: 'Consejo Directivo' },
+                            { id: 'dir_p3_c2', name: 'Consejo Académico' },
+                            { id: 'dir_p3_c3', name: 'Comisión de Evaluación y Promoción' },
+                            { id: 'dir_p3_c4', name: 'Comité de Convivencia' },
+                            { id: 'dir_p3_c5', name: 'Consejo Estudiantil' },
+                            { id: 'dir_p3_c6', name: 'Personero Estudiantil' },
+                            { id: 'dir_p3_c7', name: 'Asamblea de Padres de Familia' },
+                            { id: 'dir_p3_c8', name: 'Consejo de Padres de Familia' }
+                        ]
+                    },
+                    {
+                        id: 'dir_p4',
+                        name: 'Cultura institucional',
+                        components: [
+                            { id: 'dir_p4_c1', name: 'Mecanismos de comunicación' },
+                            { id: 'dir_p4_c2', name: 'Trabajo en equipo' },
+                            { id: 'dir_p4_c3', name: 'Reconocimiento de logros' },
+                            { id: 'dir_p4_c4', name: 'Identificación y divulgación de buenas prácticas' }
+                        ]
+                    },
+                    {
+                        id: 'dir_p5',
+                        name: 'Clima escolar',
+                        components: [
+                            { id: 'dir_p5_c1', name: 'Pertenencia y participación' },
+                            { id: 'dir_p5_c2', name: 'Ambiente físico' },
+                            { id: 'dir_p5_c3', name: 'Inducción a los nuevos estudiantes' },
+                            { id: 'dir_p5_c4', name: 'Motivación hacia el aprendizaje' },
+                            { id: 'dir_p5_c5', name: 'Manual de Convivencia' },
+                            { id: 'dir_p5_c6', name: 'Actividades extracurriculares' },
+                            { id: 'dir_p5_c7', name: 'Bienestar del alumnado' },
+                            { id: 'dir_p5_c8', name: 'Manejo de conflictos' },
+                            { id: 'dir_p5_c9', name: 'Manejo de casos difíciles' }
+                        ]
+                    },
+                    {
+                        id: 'dir_p6',
+                        name: 'Relaciones con el entorno',
+                        components: [
+                            { id: 'dir_p6_c1', name: 'Familias o acudientes' },
+                            { id: 'dir_p6_c2', name: 'Autoridades educativas' },
+                            { id: 'dir_p6_c3', name: 'Otras instituciones' },
+                            { id: 'dir_p6_c4', name: 'Sector productivo' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'academica',
+                name: 'Gestión Académica',
+                shortName: '2. Académica',
+                icon: 'fa-book-open-reader',
+                color: 'indigo',
+                processes: [
+                    {
+                        id: 'aca_p1',
+                        name: 'Diseño pedagógico (curricular)',
+                        components: [
+                            { id: 'aca_p1_c1', name: 'Plan de estudios' },
+                            { id: 'aca_p1_c2', name: 'Enfoque metodológico' },
+                            { id: 'aca_p1_c3', name: 'Recursos para el aprendizaje' },
+                            { id: 'aca_p1_c4', name: 'Jornada escolar' },
+                            { id: 'aca_p1_c5', name: 'Evaluación' }
+                        ]
+                    },
+                    {
+                        id: 'aca_p2',
+                        name: 'Prácticas pedagógicas',
+                        components: [
+                            { id: 'aca_p2_c1', name: 'Opciones didácticas para las áreas, asignaturas y proyectos transversales' },
+                            { id: 'aca_p2_c2', name: 'Estrategias para las tareas escolares' },
+                            { id: 'aca_p2_c3', name: 'Uso articulado de los recursos para el aprendizaje' },
+                            { id: 'aca_p2_c4', name: 'Uso de los tiempos para el aprendizaje' }
+                        ]
+                    },
+                    {
+                        id: 'aca_p3',
+                        name: 'Gestión de aula',
+                        components: [
+                            { id: 'aca_p3_c1', name: 'Relación pedagógica' },
+                            { id: 'aca_p3_c2', name: 'Planeación de clases' },
+                            { id: 'aca_p3_c3', name: 'Estilo pedagógico' },
+                            { id: 'aca_p3_c4', name: 'Evaluación en el aula' }
+                        ]
+                    },
+                    {
+                        id: 'aca_p4',
+                        name: 'Seguimiento académico',
+                        components: [
+                            { id: 'aca_p4_c1', name: 'Seguimiento a los resultados académicos' },
+                            { id: 'aca_p4_c2', name: 'Uso pedagógico de las evaluaciones externas' },
+                            { id: 'aca_p4_c3', name: 'Seguimiento a la asistencia' },
+                            { id: 'aca_p4_c4', name: 'Actividades de recuperación' },
+                            { id: 'aca_p4_c5', name: 'Apoyo pedagógico para estudiantes con dificultades de aprendizaje' },
+                            { id: 'aca_p4_c6', name: 'Seguimiento a los egresados' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'administrativa',
+                name: 'Gestión Administrativa y Financiera',
+                shortName: '3. Administrativa',
+                icon: 'fa-building-columns',
+                color: 'emerald',
+                processes: [
+                    {
+                        id: 'adm_p1',
+                        name: 'Apoyo a la gestión académica',
+                        components: [
+                            { id: 'adm_p1_c1', name: 'Proceso de matrícula' },
+                            { id: 'adm_p1_c2', name: 'Archivo académico' },
+                            { id: 'adm_p1_c3', name: 'Boletines de calificaciones' }
+                        ]
+                    },
+                    {
+                        id: 'adm_p2',
+                        name: 'Administración de la planta física y de los recursos',
+                        components: [
+                            { id: 'adm_p2_c1', name: 'Mantenimiento de la planta física' },
+                            { id: 'adm_p2_c2', name: 'Programas para la adecuación y embellecimiento de la planta física' },
+                            { id: 'adm_p2_c3', name: 'Seguimiento al uso de los espacios' },
+                            { id: 'adm_p2_c4', name: 'Adquisición de los recursos para el aprendizaje' },
+                            { id: 'adm_p2_c5', name: 'Suministros y dotación' },
+                            { id: 'adm_p2_c6', name: 'Mantenimiento de equipos y recursos para el aprendizaje' },
+                            { id: 'adm_p2_c7', name: 'Seguridad y protección' }
+                        ]
+                    },
+                    {
+                        id: 'adm_p3',
+                        name: 'Administración de servicios complementarios',
+                        components: [
+                            { id: 'adm_p3_c1', name: 'Servicios de transporte, restaurante, cafetería y salud (enfermería, odontología, psicología)' },
+                            { id: 'adm_p3_c2', name: 'Apoyo a estudiantes con bajo desempeño académico o con dificultades de interacción' }
+                        ]
+                    },
+                    {
+                        id: 'adm_p4',
+                        name: 'Talento humano',
+                        components: [
+                            { id: 'adm_p4_c1', name: 'Perfiles' },
+                            { id: 'adm_p4_c2', name: 'Inducción' },
+                            { id: 'adm_p4_c3', name: 'Formación y capacitación' },
+                            { id: 'adm_p4_c4', name: 'Asignación académica' },
+                            { id: 'adm_p4_c5', name: 'Pertenencia del personal vinculado' },
+                            { id: 'adm_p4_c6', name: 'Evaluación del desempeño' },
+                            { id: 'adm_p4_c7', name: 'Estímulos' },
+                            { id: 'adm_p4_c8', name: 'Apoyo a la investigación' },
+                            { id: 'adm_p4_c9', name: 'Convivencia y manejo de conflictos' },
+                            { id: 'adm_p4_c10', name: 'Bienestar del talento humano' }
+                        ]
+                    },
+                    {
+                        id: 'adm_p5',
+                        name: 'Apoyo financiero y contable',
+                        components: [
+                            { id: 'adm_p5_c1', name: 'Presupuesto anual del Fondo de Servicios Educativos (FSE)' },
+                            { id: 'adm_p5_c2', name: 'Contabilidad' },
+                            { id: 'adm_p5_c3', name: 'Ingresos y gastos' },
+                            { id: 'adm_p5_c4', name: 'Control fiscal' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'comunidad',
+                name: 'Gestión de la Comunidad',
+                shortName: '4. Comunidad',
+                icon: 'fa-people-group',
+                color: 'amber',
+                processes: [
+                    {
+                        id: 'com_p1',
+                        name: 'Accesibilidad',
+                        components: [
+                            { id: 'com_p1_c1', name: 'Atención educativa a grupos poblacionales o en situación de vulnerabilidad que experimentan barreras al aprendizaje y la participación' },
+                            { id: 'com_p1_c2', name: 'Atención educativa a estudiantes pertenecientes a grupos étnicos' },
+                            { id: 'com_p1_c3', name: 'Necesidades y expectativas de los estudiantes' },
+                            { id: 'com_p1_c4', name: 'Proyectos de vida' }
+                        ]
+                    },
+                    {
+                        id: 'com_p2',
+                        name: 'Proyección a la comunidad',
+                        components: [
+                            { id: 'com_p2_c1', name: 'Escuela de padres' },
+                            { id: 'com_p2_c2', name: 'Oferta de servicios a la comunidad' },
+                            { id: 'com_p2_c3', name: 'Uso de la planta física y de los medios' },
+                            { id: 'com_p2_c4', name: 'Servicio social estudiantil' }
+                        ]
+                    },
+                    {
+                        id: 'com_p3',
+                        name: 'Participación y convivencia',
+                        components: [
+                            { id: 'com_p3_c1', name: 'Participación de los estudiantes' },
+                            { id: 'com_p3_c2', name: 'Asamblea y Consejo de Padres de Familia' },
+                            { id: 'com_p3_c3', name: 'Participación de las familias' }
+                        ]
+                    },
+                    {
+                        id: 'com_p4',
+                        name: 'Prevención de riesgos',
+                        components: [
+                            { id: 'com_p4_c1', name: 'Prevención de riesgos físicos' },
+                            { id: 'com_p4_c2', name: 'Prevención de riesgos psicosociales' },
+                            { id: 'com_p4_c3', name: 'Programas de seguridad' }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // 2. ESTADO DE LA APLICACIÓN Y ALMACENAMIENTO LOCAL
+        // =========================================================================
+        const STORAGE_KEY = 'guia34_autoevaluacion_v1';
+        let activeTab = 'directiva'; // 'directiva' | 'academica' | 'administrativa' | 'comunidad' | 'consolidado'
+        let importedMesas = []; // Almacena archivos JSON cargados para consolidar
+        let chartInstances = { areas: null, dist: null };
+
+        let appState = {
+            meta: {
+                school: '',
+                mesa: 'Mesa 1 - Gestión Directiva',
+                relator: '',
+                date: new Date().toISOString().split('T')[0]
+            },
+            evaluations: {} // { [componentId]: { score: 1..4 | null, evidence: '', observation: '' } }
+        };
+
+        // Inicialización al cargar DOM
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            syncMetaInputs();
+            renderTabs();
+            renderActiveView();
+        });
+
+        function loadFromStorage() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed.meta) appState.meta = { ...appState.meta, ...parsed.meta };
+                    if (parsed.evaluations) appState.evaluations = parsed.evaluations;
+                }
+            } catch (e) {
+                console.error('Error cargando localStorage:', e);
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                const statusEl = document.getElementById('save-status');
+                statusEl.innerHTML = '<i class="fa-solid fa-check-circle"></i> Guardado';
+                statusEl.classList.remove('text-amber-300');
+                statusEl.classList.add('text-emerald-400');
+            } catch (e) {
+                console.error('Error guardando en localStorage:', e);
+            }
+        }
+
+        function syncMetaInputs() {
+            document.getElementById('meta-school').value = appState.meta.school || '';
+            document.getElementById('meta-mesa').value = appState.meta.mesa || 'Mesa 1 - Gestión Directiva';
+            document.getElementById('meta-relator').value = appState.meta.relator || '';
+            document.getElementById('meta-date').value = appState.meta.date || new Date().toISOString().split('T')[0];
+        }
+
+        function saveMeta() {
+            appState.meta.school = document.getElementById('meta-school').value;
+            appState.meta.mesa = document.getElementById('meta-mesa').value;
+            appState.meta.relator = document.getElementById('meta-relator').value;
+            appState.meta.date = document.getElementById('meta-date').value;
+            saveToStorage();
+        }
+
+        // =========================================================================
+        // 3. CÁLCULOS DE PROMEDIOS Y PROGRESO
+        // =========================================================================
+        function getAreaStats(area, evalSource = appState.evaluations) {
+            let totalComponents = 0;
+            let evaluatedCount = 0;
+            let sumScores = 0;
+
+            area.processes.forEach(proc => {
+                proc.components.forEach(comp => {
+                    totalComponents++;
+                    const ev = evalSource[comp.id];
+                    if (ev && ev.score !== null && ev.score !== undefined && !isNaN(ev.score)) {
+                        evaluatedCount++;
+                        sumScores += Number(ev.score);
+                    }
+                });
+            });
+
+            const avg = evaluatedCount > 0 ? (sumScores / evaluatedCount) : 0;
+            return { totalComponents, evaluatedCount, avg };
+        }
+
+        function getProcessStats(proc, evalSource = appState.evaluations) {
+            let total = proc.components.length;
+            let evaluated = 0;
+            let sum = 0;
+
+            proc.components.forEach(comp => {
+                const ev = evalSource[comp.id];
+                if (ev && ev.score !== null && ev.score !== undefined && !isNaN(ev.score)) {
+                    evaluated++;
+                    sum += Number(ev.score);
+                }
+            });
+
+            const avg = evaluated > 0 ? (sum / evaluated) : 0;
+            return { total, evaluated, avg };
+        }
+
+        // =========================================================================
+        // 4. RENDERIZADO DE PESTAÑAS Y VISTAS DE EVALUACIÓN
+        // =========================================================================
+        function renderTabs() {
+            const nav = document.getElementById('tabs-nav');
+            let html = '<div class="flex items-center gap-1.5">';
+
+            GUIA34_DATA.forEach(area => {
+                const stats = getAreaStats(area);
+                const isActive = activeTab === area.id;
+                const activeClasses = isActive
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80';
+                const badgeClasses = isActive
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white text-slate-700';
+
+                html += `
+                    <button onclick="switchTab('${area.id}')" class="px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 whitespace-nowrap ${activeClasses}">
+                        <i class="fa-solid ${area.icon}"></i>
+                        <span>${area.shortName}</span>
+                        <span class="px-2 py-0.5 text-xs rounded-full font-bold ${badgeClasses}">
+                            ${stats.evaluatedCount}/${stats.totalComponents}
+                        </span>
+                    </button>
+                `;
+            });
+
+            html += '</div>';
+
+            // Botón de Pestaña Consolidado
+            const isConsolidado = activeTab === 'consolidado';
+            const consClasses = isConsolidado
+                ? 'bg-slate-900 text-white shadow-sm ring-2 ring-blue-500/30'
+                : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100';
+
+            html += `
+                <button onclick="switchTab('consolidado')" class="px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 whitespace-nowrap ml-2 ${consClasses}">
+                    <i class="fa-solid fa-chart-column"></i>
+                    <span>Consolidado y Resultados</span>
+                    ${importedMesas.length > 0 ? `<span class="px-2 py-0.5 text-xs bg-emerald-600 text-white rounded-full">${importedMesas.length} mesas</span>` : ''}
+                </button>
+            `;
+
+            nav.innerHTML = html;
+        }
+
+        function switchTab(tabId) {
+            activeTab = tabId;
+            renderTabs();
+            renderActiveView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderActiveView() {
+            const areaView = document.getElementById('area-view');
+            const consView = document.getElementById('consolidation-view');
+            const legend = document.getElementById('scale-legend');
+
+            if (activeTab === 'consolidado') {
+                areaView.classList.add('hidden');
+                legend.classList.add('hidden');
+                consView.classList.remove('hidden');
+                renderConsolidationView();
+            } else {
+                consView.classList.add('hidden');
+                legend.classList.remove('hidden');
+                areaView.classList.remove('hidden');
+                const area = GUIA34_DATA.find(a => a.id === activeTab);
+                if (area) renderAreaForm(area);
+            }
+        }
+
+        function renderAreaForm(area) {
+            const container = document.getElementById('area-view');
+            const areaStats = getAreaStats(area);
+            const pct = Math.round((areaStats.evaluatedCount / areaStats.totalComponents) * 100);
+
+            let html = `
+                <!-- Cabecera Resumen del Área -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Área de Gestión</span>
+                        <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2.5 mt-0.5">
+                            <i class="fa-solid ${area.icon} text-blue-600"></i>
+                            ${area.name}
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">${area.processes.length} procesos • ${areaStats.totalComponents} componentes evaluables</p>
+                    </div>
+                    <div class="flex items-center gap-4 bg-slate-50 px-4 py-3 rounded-xl border border-slate-200/80">
+                        <div>
+                            <span class="text-xs text-slate-500 block">Progreso</span>
+                            <span class="text-base font-bold text-slate-800">${areaStats.evaluatedCount} / ${areaStats.totalComponents} <span class="text-xs font-normal text-slate-500">(${pct}%)</span></span>
+                        </div>
+                        <div class="h-8 w-px bg-slate-200"></div>
+                        <div>
+                            <span class="text-xs text-slate-500 block">Promedio Área</span>
+                            <span id="area-avg-display" class="text-xl font-extrabold text-blue-700">${areaStats.avg > 0 ? areaStats.avg.toFixed(2) : '0.00'}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Renderizar cada Proceso y sus Componentes
+            area.processes.forEach((proc, pIdx) => {
+                const pStats = getProcessStats(proc);
+
+                html += `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm mb-6 overflow-hidden">
+                        <!-- Encabezado del Proceso -->
+                        <div class="bg-slate-50/90 px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-lg bg-slate-800 text-white text-xs font-bold flex items-center justify-center shrink-0">${pIdx + 1}</span>
+                                <h3 class="font-bold text-slate-800 text-base">${proc.name}</h3>
+                            </div>
+                            <div class="flex items-center gap-3 self-end sm:self-center">
+                                <span id="proc-count-${proc.id}" class="text-xs font-medium text-slate-500">${pStats.evaluated}/${pStats.total} evaluados</span>
+                                <span id="proc-avg-${proc.id}" class="px-3 py-1 rounded-lg text-xs font-bold bg-blue-100 text-blue-800">
+                                    Promedio: ${pStats.avg > 0 ? pStats.avg.toFixed(2) : '-'}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Lista de Componentes -->
+                        <div class="divide-y divide-slate-100">
+                `;
+
+                proc.components.forEach((comp, cIdx) => {
+                    const ev = appState.evaluations[comp.id] || { score: null, evidence: '', observation: '' };
+                    const needsEvidenceWarning = (ev.score === 3 || ev.score === 4) && (!ev.evidence || ev.evidence.trim() === '');
+
+                    html += `
+                        <div class="p-5 hover:bg-slate-50/50 transition" id="comp-row-${comp.id}">
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                                
+                                <!-- Nombre del Componente y Selector 1-4 -->
+                                <div class="lg:col-span-5">
+                                    <div class="flex items-start gap-2">
+                                        <span class="text-xs font-semibold text-slate-400 mt-0.5">${pIdx + 1}.${cIdx + 1}</span>
+                                        <p class="text-sm font-semibold text-slate-800 leading-snug">${comp.name}</p>
+                                    </div>
+                                    
+                                    <!-- Botonera de Calificación 1 a 4 -->
+                                    <div class="mt-3 flex items-center gap-2">
+                                        ${[1, 2, 3, 4].map(val => getScoreButtonHTML(comp.id, proc.id, area.id, val, ev.score === val)).join('')}
+                                        ${ev.score !== null ? `
+                                            <button onclick="setScore('${comp.id}', '${proc.id}', '${area.id}', null)" class="ml-1 text-xs text-slate-400 hover:text-rose-600 p-1.5" title="Borrar calificación">
+                                                <i class="fa-solid fa-xmark"></i>
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                </div>
+
+                                <!-- Campo de Evidencias Verificables -->
+                                <div class="lg:col-span-4">
+                                    <label class="flex items-center justify-between text-xs font-medium text-slate-600 mb-1">
+                                        <span>Evidencias Verificables</span>
+                                        <span id="ev-warn-${comp.id}" class="text-amber-600 font-semibold ${needsEvidenceWarning ? '' : 'hidden'}">
+                                            <i class="fa-solid fa-triangle-exclamation"></i> Requerido para nivel ${ev.score}
+                                        </span>
+                                    </label>
+                                    <textarea rows="2" placeholder="Ej: Actas del consejo, planes de área, registros de asistencia..."
+                                        oninput="updateText('${comp.id}', 'evidence', this.value)"
+                                        id="ev-input-${comp.id}"
+                                        class="w-full px-3 py-2 text-xs rounded-xl border ${needsEvidenceWarning ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200 bg-white'} focus:outline-none focus:ring-2 focus:ring-blue-500 transition">${ev.evidence || ''}</textarea>
+                                </div>
+
+                                <!-- Campo de Observaciones / Oportunidad de Mejora -->
+                                <div class="lg:col-span-3">
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">Observaciones / Mejora</label>
+                                    <textarea rows="2" placeholder="Hallazgos o brechas identificadas..."
+                                        oninput="updateText('${comp.id}', 'observation', this.value)"
+                                        class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition">${ev.observation || ''}</textarea>
+                                </div>
+
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function getScoreButtonHTML(compId, procId, areaId, val, isSelected) {
+            const styles = {
+                1: isSelected ? 'bg-rose-600 text-white border-rose-600 ring-2 ring-rose-300 font-bold' : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50',
+                2: isSelected ? 'bg-amber-500 text-white border-amber-500 ring-2 ring-amber-300 font-bold' : 'bg-white text-amber-700 border-amber-200 hover:bg-amber-50',
+                3: isSelected ? 'bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300 font-bold' : 'bg-white text-blue-700 border-blue-200 hover:bg-blue-50',
+                4: isSelected ? 'bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-300 font-bold' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
+            };
+            const labels = { 1: 'Existencia', 2: 'Pertinencia', 3: 'Apropiación', 4: 'Mejoramiento' };
+
+            return `
+                <button type="button" onclick="setScore('${compId}', '${procId}', '${areaId}', ${val})"
+                    title="${val}: ${labels[val]}"
+                    class="score-btn px-3 py-1.5 rounded-xl border text-xs flex items-center gap-1.5 ${styles[val]}">
+                    <span class="font-bold">${val}</span>
+                    <span class="hidden sm:inline">${labels[val]}</span>
+                </button>
+            `;
+        }
+
+        function setScore(compId, procId, areaId, score) {
+            if (!appState.evaluations[compId]) {
+                appState.evaluations[compId] = { score: null, evidence: '', observation: '' };
+            }
+            appState.evaluations[compId].score = score;
+            saveToStorage();
+
+            // Actualizar UI sin perder el foco ni hacer scroll brusco
+            const area = GUIA34_DATA.find(a => a.id === areaId);
+            renderAreaForm(area);
+            renderTabs();
+        }
+
+        function updateText(compId, field, value) {
+            if (!appState.evaluations[compId]) {
+                appState.evaluations[compId] = { score: null, evidence: '', observation: '' };
+            }
+            appState.evaluations[compId][field] = value;
+            saveToStorage();
+
+            // Validar alerta visual de evidencia si aplica
+            if (field === 'evidence') {
+                const ev = appState.evaluations[compId];
+                const warnEl = document.getElementById(`ev-warn-${compId}`);
+                const inputEl = document.getElementById(`ev-input-${compId}`);
+                const needsWarning = (ev.score === 3 || ev.score === 4) && value.trim() === '';
+                if (warnEl && inputEl) {
+                    if (needsWarning) {
+                        warnEl.classList.remove('hidden');
+                        inputEl.classList.add('border-amber-400', 'bg-amber-50/40');
+                    } else {
+                        warnEl.classList.add('hidden');
+                        inputEl.classList.remove('border-amber-400', 'bg-amber-50/40');
+                    }
+                }
+            }
+        }
+
+        // =========================================================================
+        // 5. EXPORTACIÓN JSON POR MESA E IMPORTACIÓN PARA CONSOLIDAR
+        // =========================================================================
+        function exportMesaJSON() {
+            const payload = {
+                version: '1.0',
+                exportedAt: new Date().toISOString(),
+                meta: appState.meta,
+                evaluations: appState.evaluations
+            };
+
+            const mesaSlug = (appState.meta.mesa || 'mesa').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+            const dateSlug = appState.meta.date || new Date().toISOString().split('T')[0];
+            const filename = `guia34_${mesaSlug}_${dateSlug}.json`;
+
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast(`Archivo "${filename}" descargado con éxito.`, 'success');
+        }
+
+        function handleFileUpload(event) {
+            const files = Array.from(event.target.files);
+            if (!files.length) return;
+
+            let loadedCount = 0;
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (data && data.evaluations) {
+                            importedMesas.push({
+                                fileName: file.name,
+                                meta: data.meta || { mesa: file.name },
+                                evaluations: data.evaluations
+                            });
+                            loadedCount++;
+                            if (loadedCount === files.length) {
+                                showToast(`Se cargaron ${loadedCount} archivo(s) de mesas correctamente.`, 'success');
+                                renderTabs();
+                                renderConsolidationView();
+                            }
+                        } else {
+                            showToast(`El archivo ${file.name} no tiene un formato válido.`, 'error');
+                        }
+                    } catch (err) {
+                        showToast(`Error leyendo ${file.name}.`, 'error');
+                    }
+                };
+                reader.readAsText(file);
+            });
+            event.target.value = ''; // Permitir recargar el mismo archivo si se desea
+        }
+
+        function clearImportedMesas() {
+            importedMesas = [];
+            renderTabs();
+            renderConsolidationView();
+            showToast('Mostrando únicamente los datos de la sesión actual.', 'info');
+        }
+
+        // Construye el dataset consolidado (promediando si hay múltiples mesas importadas, o usando la actual)
+        function getConsolidatedEvaluations() {
+            // Si no hay mesas importadas, devolvemos directamente la evaluación actual
+            if (importedMesas.length === 0) {
+                return appState.evaluations;
+            }
+
+            const consolidated = {};
+            GUIA34_DATA.forEach(area => {
+                area.processes.forEach(proc => {
+                    proc.components.forEach(comp => {
+                        let scores = [];
+                        let evidences = [];
+                        let observations = [];
+
+                        importedMesas.forEach(mesaObj => {
+                            const ev = mesaObj.evaluations[comp.id];
+                            const mesaLabel = mesaObj.meta.mesa || mesaObj.fileName;
+                            if (ev) {
+                                if (ev.score !== null && ev.score !== undefined && !isNaN(ev.score)) {
+                                    scores.push(Number(ev.score));
+                                }
+                                if (ev.evidence && ev.evidence.trim()) {
+                                    evidences.push(`[${mesaLabel}]: ${ev.evidence.trim()}`);
+                                }
+                                if (ev.observation && ev.observation.trim()) {
+                                    observations.push(`[${mesaLabel}]: ${ev.observation.trim()}`);
+                                }
+                            }
+                        });
+
+                        const avgScore = scores.length > 0
+                            ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2))
+                            : null;
+
+                        consolidated[comp.id] = {
+                            score: avgScore,
+                            votesCount: scores.length,
+                            evidence: evidences.join(' | '),
+                            observation: observations.join(' | ')
+                        };
+                    });
+                });
+            });
+
+            return consolidated;
+        }
+
+        // =========================================================================
+        // 6. RENDERIZADO DEL TABLERO DE CONSOLIDACIÓN Y GRÁFICOS
+        // =========================================================================
+        function renderConsolidationView() {
+            const evalData = getConsolidatedEvaluations();
+
+            // Mostrar/Ocultar lista de mesas importadas
+            const listBox = document.getElementById('imported-mesas-list');
+            const badgesBox = document.getElementById('imported-badges');
+            const clearBtn = document.getElementById('btn-clear-imports');
+
+            if (importedMesas.length > 0) {
+                listBox.classList.remove('hidden');
+                clearBtn.classList.remove('hidden');
+                badgesBox.innerHTML = importedMesas.map((m, idx) => `
+                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200">
+                        <i class="fa-solid fa-file-circle-check text-blue-600"></i>
+                        ${m.meta.mesa || m.fileName} ${m.meta.relator ? `(${m.meta.relator})` : ''}
+                        <button onclick="removeImportedMesa(${idx})" class="text-blue-400 hover:text-rose-600 ml-1"><i class="fa-solid fa-xmark"></i></button>
+                    </span>
+                `).join('');
+            } else {
+                listBox.classList.add('hidden');
+                clearBtn.classList.add('hidden');
+            }
+
+            // Calcular KPIs por Área y General
+            let areaResults = [];
+            let sumAreaAvgs = 0;
+            let areasWithData = 0;
+
+            GUIA34_DATA.forEach(area => {
+                const stats = getAreaStats(area, evalData);
+                areaResults.push({ ...area, stats });
+                if (stats.evaluatedCount > 0) {
+                    sumAreaAvgs += stats.avg;
+                    areasWithData++;
+                }
+            });
+
+            const globalAvg = areasWithData > 0 ? (sumAreaAvgs / areasWithData) : 0;
+
+            // Renderizar Tarjetas KPI
+            const kpiContainer = document.getElementById('kpi-cards');
+            let kpiHTML = `
+                <div class="bg-gradient-to-br from-blue-900 to-slate-900 text-white p-5 rounded-2xl shadow-sm flex flex-col justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-blue-300">Índice Global Institucional</span>
+                    <div class="my-2 flex items-baseline gap-2">
+                        <span class="text-3xl font-extrabold">${globalAvg > 0 ? globalAvg.toFixed(2) : '0.00'}</span>
+                        <span class="text-xs text-blue-200">/ 4.00</span>
+                    </div>
+                    <span class="text-xs text-slate-300">${getLevelBadgeText(globalAvg)}</span>
+                </div>
+            `;
+
+            areaResults.forEach(ar => {
+                kpiHTML += `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-500 uppercase">${ar.shortName}</span>
+                            <i class="fa-solid ${ar.icon} text-slate-400"></i>
+                        </div>
+                        <div class="my-2 flex items-baseline gap-2">
+                            <span class="text-2xl font-extrabold text-slate-800">${ar.stats.avg > 0 ? ar.stats.avg.toFixed(2) : '0.00'}</span>
+                            <span class="text-xs text-slate-400">(${ar.stats.evaluatedCount}/${ar.stats.totalComponents})</span>
+                        </div>
+                        <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                            <div class="bg-blue-600 h-full rounded-full" style="width: ${(ar.stats.avg / 4) * 100}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+            kpiContainer.innerHTML = kpiHTML;
+
+            // Recopilar Distribución de Niveles y Factores Críticos (<= 2.0)
+            let distCounts = [0, 0, 0, 0]; // Nivel 1, 2, 3, 4
+            let criticalFactors = [];
+            let processRows = [];
+
+            GUIA34_DATA.forEach(area => {
+                area.processes.forEach(proc => {
+                    const pStats = getProcessStats(proc, evalData);
+                    processRows.push({
+                        areaName: area.name,
+                        procName: proc.name,
+                        evaluated: pStats.evaluated,
+                        total: pStats.total,
+                        avg: pStats.avg
+                    });
+
+                    proc.components.forEach(comp => {
+                        const ev = evalData[comp.id];
+                        if (ev && ev.score !== null && ev.score !== undefined && !isNaN(ev.score)) {
+                            const s = Number(ev.score);
+                            const rounded = Math.min(4, Math.max(1, Math.round(s)));
+                            distCounts[rounded - 1]++;
+
+                            if (s <= 2.0) {
+                                criticalFactors.push({
+                                    area: area.shortName,
+                                    process: proc.name,
+                                    component: comp.name,
+                                    score: s,
+                                    observation: ev.observation || 'Sin observaciones registradas.'
+                                });
+                            }
+                        }
+                    });
+                });
+            });
+
+            // Ordenar factores críticos de menor a mayor puntaje
+            criticalFactors.sort((a, b) => a.score - b.score);
+
+            // Renderizar Tabla de Factores Críticos
+            document.getElementById('critical-count-badge').textContent = `${criticalFactors.length} factores críticos`;
+            const critTbody = document.getElementById('critical-factors-tbody');
+            if (criticalFactors.length === 0) {
+                critTbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-8 text-center text-slate-400 text-sm">
+                            No se registran componentes con calificación igual o inferior a 2.0 hasta el momento.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                critTbody.innerHTML = criticalFactors.map(cf => `
+                    <tr class="hover:bg-rose-50/30">
+                        <td class="py-3 px-4 font-medium text-slate-700 whitespace-nowrap">${cf.area}</td>
+                        <td class="py-3 px-4 text-slate-600 text-xs">${cf.process}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800">${cf.component}</td>
+                        <td class="py-3 px-4 text-center">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${cf.score < 1.5 ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">
+                                ${cf.score.toFixed(2)}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${cf.observation}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Renderizar Tabla Resumen de Procesos
+            const procTbody = document.getElementById('processes-summary-tbody');
+            procTbody.innerHTML = processRows.map(pr => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-4 text-xs font-semibold text-slate-500">${pr.areaName}</td>
+                    <td class="py-2.5 px-4 font-medium text-slate-800">${pr.procName}</td>
+                    <td class="py-2.5 px-4 text-center text-xs text-slate-500">${pr.evaluated} / ${pr.total}</td>
+                    <td class="py-2.5 px-4 text-center font-bold text-slate-800">${pr.avg > 0 ? pr.avg.toFixed(2) : '-'}</td>
+                    <td class="py-2.5 px-4 text-xs">${pr.avg > 0 ? getLevelPillHTML(pr.avg) : '<span class="text-slate-400">Pendiente</span>'}</td>
+                </tr>
+            `).join('');
+
+            // Actualizar Gráficos
+            renderCharts(areaResults, distCounts);
+        }
+
+        function removeImportedMesa(index) {
+            importedMesas.splice(index, 1);
+            renderTabs();
+            renderConsolidationView();
+        }
+
+        function getLevelBadgeText(score) {
+            if (score === 0) return 'Sin datos evaluados';
+            if (score < 1.5) return 'Nivel 1: Existencia';
+            if (score < 2.5) return 'Nivel 2: Pertinencia';
+            if (score < 3.5) return 'Nivel 3: Apropiación';
+            return 'Nivel 4: Mejoramiento Continuo';
+        }
+
+        function getLevelPillHTML(score) {
+            if (score < 1.5) return '<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-semibold">1. Existencia</span>';
+            if (score < 2.5) return '<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">2. Pertinencia</span>';
+            if (score < 3.5) return '<span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-semibold">3. Apropiación</span>';
+            return '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">4. Mejoramiento Continuo</span>';
+        }
+
+        function renderCharts(areaResults, distCounts) {
+            // Gráfico 1: Promedio por Área
+            const ctxAreas = document.getElementById('areasChart').getContext('2d');
+            if (chartInstances.areas) chartInstances.areas.destroy();
+
+            chartInstances.areas = new Chart(ctxAreas, {
+                type: 'bar',
+                data: {
+                    labels: areaResults.map(a => a.shortName),
+                    datasets: [{
+                        label: 'Promedio (Escala 1 - 4)',
+                        data: areaResults.map(a => Number(a.stats.avg.toFixed(2))),
+                        backgroundColor: ['#2563eb', '#4f46e5', '#059669', '#d97706'],
+                        borderRadius: 8,
+                        barThickness: 38
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, max: 4, ticks: { stepSize: 1 } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            // Gráfico 2: Distribución de Componentes por Nivel
+            const ctxDist = document.getElementById('distributionChart').getContext('2d');
+            if (chartInstances.dist) chartInstances.dist.destroy();
+
+            chartInstances.dist = new Chart(ctxDist, {
+                type: 'doughnut',
+                data: {
+                    labels: ['1. Existencia', '2. Pertinencia', '3. Apropiación', '4. Mejoramiento'],
+                    datasets: [{
+                        data: distCounts,
+                        backgroundColor: ['#e11d48', '#f59e0b', '#2563eb', '#10b981'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        // =========================================================================
+        // 7. EXPORTACIÓN A CSV (EXCEL) Y UTILIDADES DE UI
+        // =========================================================================
+        function exportToCSV() {
+            const evalData = getConsolidatedEvaluations();
+            const rows = [
+                ['Institución Educativa', appState.meta.school || 'No especificada'],
+                ['Fecha', appState.meta.date || ''],
+                ['Fuente', importedMesas.length > 0 ? `Consolidado de ${importedMesas.length} mesas` : appState.meta.mesa],
+                [],
+                ['Área de Gestión', 'Proceso', 'Componente', 'Calificación', 'Nivel', 'Evidencias Verificables', 'Observaciones / Oportunidad de Mejora']
+            ];
+
+            GUIA34_DATA.forEach(area => {
+                area.processes.forEach(proc => {
+                    proc.components.forEach(comp => {
+                        const ev = evalData[comp.id] || {};
+                        const score = (ev.score !== null && ev.score !== undefined) ? ev.score : '';
+                        const levelText = score !== '' ? getLevelBadgeText(Number(score)) : 'Sin evaluar';
+                        rows.push([
+                            area.name,
+                            proc.name,
+                            comp.name,
+                            score,
+                            levelText,
+                            (ev.evidence || '').replace(/"/g, '""'),
+                            (ev.observation || '').replace(/"/g, '""')
+                        ]);
+                    });
+                });
+            });
+
+            // Agregar BOM UTF-8 (\uFEFF) para que Excel abra tildes y eñes correctamente
+            const csvContent = '\uFEFF' + rows.map(r => r.map(cell => `"${cell}"`).join(';')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Consolidado_Guia34_${appState.meta.date || 'PMI'}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Archivo CSV para Excel generado correctamente.', 'success');
+        }
+
+        function confirmReset() {
+            const modal = document.getElementById('custom-modal');
+            document.getElementById('modal-title').textContent = '¿Reiniciar evaluación actual?';
+            document.getElementById('modal-message').textContent = 'Se borrarán todas las calificaciones, evidencias y observaciones guardadas en este navegador. Asegúrese de haber descargado el archivo .JSON si desea conservar esta mesa.';
+            modal.classList.remove('hidden');
+
+            document.getElementById('modal-confirm-btn').onclick = () => {
+                appState.evaluations = {};
+                saveToStorage();
+                renderTabs();
+                renderActiveView();
+                closeModal();
+                showToast('Los datos de la evaluación han sido reiniciados.', 'info');
+            };
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
