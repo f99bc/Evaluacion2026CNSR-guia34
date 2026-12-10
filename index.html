@@ -1027,6 +1027,55 @@
             return consolidated;
         }
 
+        function enviarADrive() {
+    const URL_DRIVE = "PEGA_AQUI_TU_URL_DE_APPS_SCRIPT";
+    const items = [];
+
+    // Extrae solo los componentes que ya tienen calificación (1 a 4)
+    GUIA34_DATA.forEach(area => {
+        area.processes.forEach(proc => {
+            proc.components.forEach(comp => {
+                const ev = appState.evaluations[comp.id];
+                if (ev && ev.score !== null && ev.score !== undefined) {
+                    items.push({
+                        area: area.name,
+                        component: comp.name,
+                        score: ev.score,
+                        evidence: ev.evidence || "",
+                        observation: ev.observation || ""
+                    });
+                }
+            });
+        });
+    });
+
+    if (items.length === 0) {
+        showToast("Califica al menos un componente antes de enviar a Drive.", "error");
+        return;
+    }
+
+    const btn = document.getElementById("btn-drive");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Enviando...</span>';
+
+    fetch(URL_DRIVE, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ meta: appState.meta, items: items })
+    })
+    .then(() => {
+        showToast(`¡Listo! Se enviaron ${items.length} calificaciones a Google Drive.`, "success");
+    })
+    .catch(() => {
+        showToast("Error de conexión al enviar a Google Drive.", "error");
+    })
+    .finally(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span>Enviar a Google Drive</span>';
+    });
+}
+
         // =========================================================================
         // 6. RENDERIZADO DEL TABLERO DE CONSOLIDACIÓN Y GRÁFICOS
         // =========================================================================
